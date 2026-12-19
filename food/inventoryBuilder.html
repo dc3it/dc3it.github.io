@@ -2,10 +2,10 @@
 <html lang="en">
 
 <head>
-  <!-- Pantry Vision Test | v1.1 | Checks whether Florence-2 can read a pantry shelf photo in this phone's browser. Diagnostic page for Pantry Tracker; holds no saved data -->
+  <!-- Pantry Vision Test | v1.2 | Checks whether Florence-2 can read a pantry shelf photo in this phone's browser. Diagnostic page for Pantry Tracker; holds no saved data -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5/+CL3QL4DNx1dSsbZenKrilfuYmdDwRDiV5xLe91rY=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; style-src 'sha256-+FDSfC9K8QJAHPC8pouXuersGzMvj1tPat+pWe+e5fU='; img-src blob: data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LPue5pRvA/pPyqFEPZiRBF7L4Xd+PNoywu1vhTHExl4=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; style-src 'sha256-+FDSfC9K8QJAHPC8pouXuersGzMvj1tPat+pWe+e5fU='; img-src blob: data:; base-uri 'none'; form-action 'none'">
   <meta name="color-scheme" content="light dark">
   <title>Pantry Vision Test</title>
   <style>
@@ -221,7 +221,7 @@
 
 <body>
   <h1>Pantry vision test</h1>
-  <p class="muted">Can this phone read a shelf photo with a small AI model running in the browser? Nothing is uploaded: the model downloads to this phone once, and the photo never leaves it. <span id="ver">v1.1</span></p>
+  <p class="muted">Can this phone read a shelf photo with a small AI model running in the browser? Nothing is uploaded: the model downloads to this phone once, and the photo never leaves it. <span id="ver">v1.2</span></p>
 
   <section class="card" aria-labelledby="h1">
     <h2 id="h1">1. This phone</h2>
@@ -252,11 +252,13 @@
 
   <section class="card" aria-labelledby="h4">
     <h2 id="h4">4. What to look for</h2>
-    <label class="check"><input type="checkbox" id="tOcr" checked> <span><b>Read the label text</b>, with where each line is</span></label>
+    <label class="check"><input type="checkbox" id="tQuick" checked> <span><b>Quick check</b>: a one-line caption (do this first; it should take seconds)</span></label>
+    <label class="check"><input type="checkbox" id="tOcr"> <span><b>Read the label text</b>, with where each line is</span></label>
     <label class="check"><input type="checkbox" id="tTiles"> <span>&hellip; and read it again in 4 zoomed quarters (four times slower, better for small print)</span></label>
-    <label class="check"><input type="checkbox" id="tCap" checked> <span><b>Describe the photo</b> in sentences</span></label>
+    <label class="check"><input type="checkbox" id="tCap"> <span><b>Describe the photo</b> in sentences</span></label>
     <label class="check"><input type="checkbox" id="tOd"> <span><b>Find objects</b> and outline them</span></label>
-    <div class="btns"><button type="button" class="primary" id="runBtn" disabled>Read the photo</button></div>
+    <div class="btns"><button type="button" class="primary" id="runBtn" disabled>Read the photo</button><button type="button" id="stopBtn" disabled>Stop</button></div>
+    <p class="muted">The clock below should tick every second. If it freezes, the page itself is stuck; if it keeps ticking with no words, the model is still working.</p>
     <div class="status" id="runStatus" aria-live="polite"></div>
     <div id="results"></div>
   </section>
@@ -284,7 +286,7 @@
       // Created on: 2026-12-19 (v1.0)
       // Modified on: 2026-12-19 (v1.0) first version
       // ***
-      var VERSION = '1.1', MODEL = 'onnx-community/Florence-2-base-ft';
+      var VERSION = '1.2', MODEL = 'onnx-community/Florence-2-base-ft';
       var TF_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4/dist/transformers.min.js';   // floats within 4.x on purpose (Authoring Guide version policy)
       var DTYPES = {
         gpu16: { embed_tokens: 'fp16', vision_encoder: 'fp16', encoder_model: 'q4', decoder_model_merged: 'q4' },
@@ -417,12 +419,25 @@
       // Created on: 2026-12-19 (v1.0)
       // Modified on: 2026-12-19 (v1.0) first version
       // ***
-      async function task(blob, token) {
+      var halted = false, clock = 0, stopper = null, stage = '', stageT0 = 0, words = 0;
+      function setStage(t) { stage = t; stageT0 = performance.now(); tick() }
+      function tick() { if (stage) say('runStatus', stage + ' · ' + ((performance.now() - stageT0) / 1000).toFixed(0) + ' s' + (words ? ' · ' + words + ' pieces of text written' : '')) }
+      async function task(blob, token, label, maxNew) {
+        if (halted) throw new Error('Stopped');
+        var m = { task: token }, t0 = performance.now(); words = 0;
+        setStage(label + ': preparing the photo');
         var image = await T.RawImage.fromBlob(blob), prompts = processor.construct_prompts(token), inputs = await processor(image, prompts);
-        var ids = await model.generate(Object.assign({}, inputs, { max_new_tokens: 256 }));
+        m.prepSec = ((performance.now() - t0) / 1000).toFixed(1);
+        setStage(label + ': the model is looking (the first time can take a while)');
+        var first = 0, streamer = new T.TextStreamer(processor.tokenizer, { skip_prompt: true, skip_special_tokens: true, callback_function: function () { if (!first) { first = performance.now(); m.firstTextSec = ((first - t0) / 1000).toFixed(1); setStage(label + ': writing') } words++; tick() } });
+        stopper = new T.InterruptableStoppingCriteria();
+        var ids = await model.generate(Object.assign({}, inputs, { max_new_tokens: maxNew || 256, streamer: streamer, stopping_criteria: stopper }));
         var text = processor.batch_decode(ids, { skip_special_tokens: false })[0];
+        m.pieces = words; m.totalSec = ((performance.now() - t0) / 1000).toFixed(1); m.stopped = !!stopper.interrupted; stopper = null;
+        (log.timing = log.timing || []).push(m);
         return { text: text, parsed: processor.post_process_generation(text, token, image.size)[token] };
       }
+      $('stopBtn').addEventListener('click', function () { halted = true; if (stopper) stopper.interrupt(); setStage('Stopping') });
       function showResult(title, seconds, body) {
         var d = el('div', 'result'); d.append(el('b', null, title + ' \u00B7 ' + seconds)); d.append(body); $('results').append(d);
       }
@@ -431,9 +446,15 @@
       async function runAll() {
         if (!model || !photo) return;
         $('runBtn').disabled = true; $('results').replaceChildren(); var shapes = [], lines = [], run = { photo: photo.w + 'x' + photo.h, tasks: [] };
+        halted = false; clearInterval(clock); clock = setInterval(tick, 1000); $('stopBtn').disabled = false;
         try {
+          if ($('tQuick').checked) {
+            var tq = performance.now(), rq = await task(photo.blob, '<CAPTION>', 'Quick check', 40), sq = ms(tq);
+            var cq = String(rq.parsed || rq.text).replace(/<\/?s>|<pad>/g, '').trim();
+            run.tasks.push({ task: 'quick caption', seconds: sq, found: cq }); showResult('Quick check', sq, el('p', null, cq));
+          }
           if ($('tOcr').checked) {
-            say('runStatus', 'Reading the label text\u2026'); var t0 = performance.now(), r = await task(photo.blob, '<OCR_WITH_REGION>'), s = ms(t0);
+            var t0 = performance.now(), r = await task(photo.blob, '<OCR_WITH_REGION>', 'Reading the label text'), s = ms(t0);
             var got = textLines(r.parsed); lines = lines.concat(got);
             (r.parsed.quad_boxes || []).forEach(function (q, i) { shapes.push({ pts: q, label: got[i] || '', color: '#0f9d58' }) });
             run.tasks.push({ task: 'read text', seconds: s, found: got });
@@ -442,8 +463,7 @@
             if ($('tTiles').checked) {
               var parts = await tiles(), t1 = performance.now(), extra = [];
               for (var i = 0; i < parts.length; i++) {
-                say('runStatus', 'Reading zoomed quarter ' + (i + 1) + ' of 4\u2026');
-                var p = parts[i], rt = await task(p.blob, '<OCR_WITH_REGION>'), tl = textLines(rt.parsed); extra = extra.concat(tl);
+                var p = parts[i], rt = await task(p.blob, '<OCR_WITH_REGION>', 'Zoomed quarter ' + (i + 1) + ' of 4'), tl = textLines(rt.parsed); extra = extra.concat(tl);
                 (rt.parsed.quad_boxes || []).forEach(function (q, j) { shapes.push({ pts: q.map(function (v, k) { return v + (k % 2 ? p.y : p.x) }), label: tl[j] || '', color: '#1f5fbf' }) });
               }
               var s2 = ms(t1), fresh = extra.filter(function (l) { return lines.indexOf(l) < 0 }); lines = lines.concat(fresh);
@@ -453,12 +473,12 @@
             }
           }
           if ($('tCap').checked) {
-            say('runStatus', 'Describing the photo\u2026'); var t2 = performance.now(), rc = await task(photo.blob, '<MORE_DETAILED_CAPTION>'), s3 = ms(t2);
+            var t2 = performance.now(), rc = await task(photo.blob, '<MORE_DETAILED_CAPTION>', 'Describing the photo', 120), s3 = ms(t2);
             var cap = String(rc.parsed || rc.text).replace(/<\/?s>|<pad>/g, '').trim();
             run.tasks.push({ task: 'describe', seconds: s3, found: cap }); showResult('Description', s3, el('p', null, cap));
           }
           if ($('tOd').checked) {
-            say('runStatus', 'Finding objects\u2026'); var t3 = performance.now(), ro = await task(photo.blob, '<OD>'), s4 = ms(t3), labels = textLines(ro.parsed);
+            var t3 = performance.now(), ro = await task(photo.blob, '<OD>', 'Finding objects'), s4 = ms(t3), labels = textLines(ro.parsed);
             (ro.parsed.bboxes || []).forEach(function (b, i) { shapes.push({ pts: [b[0], b[1], b[2], b[1], b[2], b[3], b[0], b[3]], label: labels[i] || '', color: '#c2560c' }) });
             run.tasks.push({ task: 'find objects', seconds: s4, found: labels });
             var c3 = el('div', 'chips'); labels.forEach(function (l) { c3.append(el('span', null, l)) }); if (!labels.length) c3.append(el('span', null, 'nothing found'));
@@ -468,9 +488,9 @@
           var uniq = lines.filter(function (l, i) { return lines.indexOf(l) === i && /[a-z]{3}/i.test(l) });
           $('draft').value = uniq.map(function (l) { return DATEISH.test(l) ? l + '   <- date?' : l }).join('\n');
           $('draftBox').hidden = !uniq.length;
-          say('runStatus', 'Done. Green boxes: text read on the whole photo.');
-        } catch (e) { run.error = e.message || String(e); log.runs.push(run); console.error(e); say('runStatus', 'Failed: ' + run.error, true) }
-        finally { $('runBtn').disabled = false }
+          stage = ''; say('runStatus', 'Done. Green boxes: text read on the whole photo.');
+        } catch (e) { run.error = e.message || String(e); log.runs.push(run); console.error(e); stage = ''; if (halted) { draw(shapes); say('runStatus', 'Stopped. Anything found so far is shown above.') } else say('runStatus', 'Failed: ' + run.error, true) }
+        finally { clearInterval(clock); stage = ''; $('runBtn').disabled = false; $('stopBtn').disabled = true }
       }
       $('runBtn').addEventListener('click', runAll);
       // #endregion
@@ -488,7 +508,7 @@
       $('copyDraft').addEventListener('click', function () { copy($('draft').value.replace(/\s+<- date\?/g, ''), 'runStatus') });
       $('copyReport').addEventListener('click', function () {
         var hosts = Array.from(new Set(performance.getEntriesByType('resource').map(function (r) { try { return new URL(r.name).host } catch (e) { return '' } }).filter(Boolean)));
-        copy('Pantry vision test v' + VERSION + '\n' + JSON.stringify({ phone: log.facts, load: log.load, runs: log.runs, hosts: hosts }, null, 1), 'copyStatus');
+        copy('Pantry vision test v' + VERSION + '\n' + JSON.stringify({ phone: log.facts, load: log.load, timing: log.timing, runs: log.runs, errors: log.errors, hosts: hosts }, null, 1), 'copyStatus');
       });
       // #endregion
 
