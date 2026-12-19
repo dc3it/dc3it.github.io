@@ -5,8 +5,7 @@
   <!-- Pantry Vision Test | v1.1 | Checks whether Florence-2 can read a pantry shelf photo in this phone's browser. Diagnostic page for Pantry Tracker; holds no saved data -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'sha256-5/+CL3QL4DNx1dSsbZenKrilfuYmdDwRDiV5xLe91rY=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; style-src 'sha256-+FDSfC9K8QJAHPC8pouXuersGzMvj1tPat+pWe+e5fU='; img-src blob: data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5/+CL3QL4DNx1dSsbZenKrilfuYmdDwRDiV5xLe91rY=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; style-src 'sha256-+FDSfC9K8QJAHPC8pouXuersGzMvj1tPat+pWe+e5fU='; img-src blob: data:; base-uri 'none'; form-action 'none'">
   <meta name="color-scheme" content="light dark">
   <title>Pantry Vision Test</title>
   <style>
@@ -222,23 +221,18 @@
 
 <body>
   <h1>Pantry vision test</h1>
-  <p class="muted">Can this phone read a shelf photo with a small AI model running in the browser? Nothing is uploaded:
-    the model downloads to this phone once, and the photo never leaves it. <span id="ver">v1.1</span></p>
+  <p class="muted">Can this phone read a shelf photo with a small AI model running in the browser? Nothing is uploaded: the model downloads to this phone once, and the photo never leaves it. <span id="ver">v1.1</span></p>
 
   <section class="card" aria-labelledby="h1">
     <h2 id="h1">1. This phone</h2>
-    <ul class="facts" id="facts">
-      <li>Checking&hellip; If this never changes, the page's script did not run: reload the page, and tell Claude.</li>
-    </ul>
+    <ul class="facts" id="facts"><li>Checking&hellip; If this never changes, the page's script did not run: reload the page, and tell Claude.</li></ul>
     <p class="bad" id="errBox" hidden></p>
   </section>
 
   <section class="card" aria-labelledby="h2">
     <h2 id="h2">2. Load the model (once)</h2>
-    <p class="muted">Florence-2 base, a 230-million-parameter vision model from Microsoft. About 360 MB on the graphics
-      chip, or about 275 MB on the processor. Use Wi-Fi. The browser keeps it, so the next load is quick.</p>
-    <label class="check"><input type="checkbox" id="forceWasm"> <span>Use the processor instead of the graphics chip
-        (try this if loading crashes or reloads the page)</span></label>
+    <p class="muted">Florence-2 base, a 230-million-parameter vision model from Microsoft. About 360 MB on the graphics chip, or about 275 MB on the processor. Use Wi-Fi. The browser keeps it, so the next load is quick.</p>
+    <label class="check"><input type="checkbox" id="forceWasm"> <span>Use the processor instead of the graphics chip (try this if loading crashes or reloads the page)</span></label>
     <div class="btns"><button type="button" class="primary" id="loadBtn">Download and load</button></div>
     <progress id="prog" max="100" value="0" hidden></progress>
     <div class="status" id="loadStatus" aria-live="polite"></div>
@@ -253,18 +247,14 @@
     <input type="file" id="cam" class="vh" accept="image/*" capture="environment">
     <input type="file" id="pick" class="vh" accept="image/*">
     <p class="muted">Try two photos: a whole shelf, and a close-up of 3 or 4 items with their labels facing you.</p>
-    <canvas id="canvas" width="10" height="10" hidden
-      aria-label="Your photo with what the model found outlined"></canvas>
+    <canvas id="canvas" width="10" height="10" hidden aria-label="Your photo with what the model found outlined"></canvas>
   </section>
 
   <section class="card" aria-labelledby="h4">
     <h2 id="h4">4. What to look for</h2>
-    <label class="check"><input type="checkbox" id="tOcr" checked> <span><b>Read the label text</b>, with where each
-        line is</span></label>
-    <label class="check"><input type="checkbox" id="tTiles"> <span>&hellip; and read it again in 4 zoomed quarters (four
-        times slower, better for small print)</span></label>
-    <label class="check"><input type="checkbox" id="tCap" checked> <span><b>Describe the photo</b> in
-        sentences</span></label>
+    <label class="check"><input type="checkbox" id="tOcr" checked> <span><b>Read the label text</b>, with where each line is</span></label>
+    <label class="check"><input type="checkbox" id="tTiles"> <span>&hellip; and read it again in 4 zoomed quarters (four times slower, better for small print)</span></label>
+    <label class="check"><input type="checkbox" id="tCap" checked> <span><b>Describe the photo</b> in sentences</span></label>
     <label class="check"><input type="checkbox" id="tOd"> <span><b>Find objects</b> and outline them</span></label>
     <div class="btns"><button type="button" class="primary" id="runBtn" disabled>Read the photo</button></div>
     <div class="status" id="runStatus" aria-live="polite"></div>
@@ -273,16 +263,14 @@
 
   <section class="card" aria-labelledby="h5" id="draftBox" hidden>
     <h2 id="h5">5. Draft items for Pantry</h2>
-    <p class="muted">Text the model read, one line each, with probable dates marked. Fix it here, then copy it into
-      Pantry&rsquo;s &ldquo;Type or dictate items&rdquo; box.</p>
+    <p class="muted">Text the model read, one line each, with probable dates marked. Fix it here, then copy it into Pantry&rsquo;s &ldquo;Type or dictate items&rdquo; box.</p>
     <textarea id="draft" aria-label="Draft item list"></textarea>
     <div class="btns"><button type="button" id="copyDraft">Copy list</button></div>
   </section>
 
   <section class="card" aria-labelledby="h6">
     <h2 id="h6">6. Send me the results</h2>
-    <p class="muted">Copies the timings, what the phone supports and what the model found (no photo), so you can paste
-      it into the chat.</p>
+    <p class="muted">Copies the timings, what the phone supports and what the model found (no photo), so you can paste it into the chat.</p>
     <div class="btns"><button type="button" id="copyReport">Copy test report</button></div>
     <div class="status" id="copyStatus" aria-live="polite"></div>
   </section>
@@ -340,10 +328,10 @@
         if (est && isFinite(est.quota)) f.freeStorageGB = Math.round((est.quota - (est.usage || 0)) / 1e8) / 10;
         var ul = $('facts'); ul.replaceChildren();
         [['Graphics chip for AI (WebGPU)', f.webgpu ? 'yes' + (f.gpu ? ' (' + f.gpu + ')' : '') : (f.adapter ? 'did not answer (' + f.adapter + ')' : f.hasGpuApi ? 'offered, but no chip available' : 'not offered by this browser') + ', so the processor will be used (slower)'],
-        ['Fast 16-bit mode', f.f16 ? 'yes' : 'no'],
-        ['Largest graphics buffer', f.maxBufferMB ? f.maxBufferMB + ' MB' : 'n/a'],
-        ['Storage this site may use', f.freeStorageGB != null ? 'about ' + f.freeStorageGB + ' GB' : 'unknown'],
-        ['Secure page (needed)', f.secure ? 'yes' : 'no: open it from https']
+         ['Fast 16-bit mode', f.f16 ? 'yes' : 'no'],
+         ['Largest graphics buffer', f.maxBufferMB ? f.maxBufferMB + ' MB' : 'n/a'],
+         ['Storage this site may use', f.freeStorageGB != null ? 'about ' + f.freeStorageGB + ' GB' : 'unknown'],
+         ['Secure page (needed)', f.secure ? 'yes' : 'no: open it from https']
         ].forEach(function (r) { var li = el('li'); li.append(el('b', null, r[0] + ': '), document.createTextNode(r[1])); ul.append(li) });
         if (!f.webgpu) $('forceWasm').checked = true;
       }
