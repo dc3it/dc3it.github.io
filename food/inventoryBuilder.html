@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <!-- Pantry Vision Test | v1.0 | Checks whether Florence-2 can read a pantry shelf photo in this phone's browser. Diagnostic page for Pantry Tracker; holds no saved data -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'sha256-R0Hcb8rgMtxuqzG/fH+eT8XAErQTJILIS1nXcKvA4p8=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; style-src 'sha256-+FDSfC9K8QJAHPC8pouXuersGzMvj1tPat+pWe+e5fU='; img-src blob: data:; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="light dark">
+  <title>Pantry Vision Test</title>
+  <style>
+    /* ===== Theme and base
+   Created 2026-12-19 (v1.0) ===== */
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f5f1;
+      --panel: #fff;
+      --ink: #1d2430;
+      --muted: #5d6676;
+      --line: #e1ded6;
+      --accent: #0f6b5c;
+      --accent-ink: #fff;
+      --accent-soft: #e2f1ed;
+      --bad: #b3261e
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #14171c;
+        --panel: #1c2027;
+        --ink: #e8eaee;
+        --muted: #9aa3b2;
+        --line: #2f3540;
+        --accent: #4cc3ab;
+        --accent-ink: #0b1512;
+        --accent-soft: #17302b;
+        --bad: #ff8a80
+      }
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0 auto;
+      max-width: 760px;
+      padding: 12px 12px 80px;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif
+    }
+
+    h1 {
+      font-size: 1.45rem;
+      margin: 4px 0
+    }
+
+    h2 {
+      font-size: 1.05rem;
+      margin: 0 0 6px
+    }
+
+    [hidden] {
+      display: none !important
+    }
+
+    /* ===== Cards, buttons, form controls
+   Created 2026-12-19 (v1.0) ===== */
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 10px 0
+    }
+
+    .btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0
+    }
+
+    button,
+    .button {
+      display: inline-flex;
+      align-items: center;
+      min-height: 42px;
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--ink);
+      font: inherit;
+      cursor: pointer
+    }
+
+    .primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600
+    }
+
+    button:disabled {
+      opacity: .5
+    }
+
+    button:focus-visible,
+    .button:focus-within,
+    input:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px
+    }
+
+    .vh {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      overflow: hidden
+    }
+
+    .check {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      margin: 6px 0
+    }
+
+    .check input {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      accent-color: var(--accent)
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      font: inherit;
+      font-size: 16px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--ink)
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: .9rem
+    }
+
+    .bad {
+      color: var(--bad);
+      font-weight: 600
+    }
+
+    ul.facts {
+      margin: 0;
+      padding-left: 18px;
+      font-size: .92rem
+    }
+
+    /* ===== Progress, photo with boxes, results
+   Created 2026-12-19 (v1.0) ===== */
+    progress {
+      width: 100%;
+      height: 10px;
+      accent-color: var(--accent)
+    }
+
+    .status {
+      min-height: 24px;
+      font-size: .92rem
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      background: #000
+    }
+
+    .result {
+      border-top: 1px solid var(--line);
+      padding-top: 8px;
+      margin-top: 8px
+    }
+
+    .result pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: .82rem;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      max-height: 260px;
+      overflow: auto
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px
+    }
+
+    .chips span {
+      padding: 2px 9px;
+      border-radius: 99px;
+      background: var(--accent-soft);
+      font-size: .88rem
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Pantry vision test</h1>
+  <p class="muted">Can this phone read a shelf photo with a small AI model running in the browser? Nothing is uploaded:
+    the model downloads to this phone once, and the photo never leaves it. <span id="ver">v1.0</span></p>
+
+  <section class="card" aria-labelledby="h1">
+    <h2 id="h1">1. This phone</h2>
+    <ul class="facts" id="facts">
+      <li>Checking&hellip;</li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="h2">
+    <h2 id="h2">2. Load the model (once)</h2>
+    <p class="muted">Florence-2 base, a 230-million-parameter vision model from Microsoft. About 360 MB on the graphics
+      chip, or about 275 MB on the processor. Use Wi-Fi. The browser keeps it, so the next load is quick.</p>
+    <label class="check"><input type="checkbox" id="forceWasm"> <span>Use the processor instead of the graphics chip
+        (try this if loading crashes or reloads the page)</span></label>
+    <div class="btns"><button type="button" class="primary" id="loadBtn">Download and load</button></div>
+    <progress id="prog" max="100" value="0" hidden></progress>
+    <div class="status" id="loadStatus" aria-live="polite"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h3">
+    <h2 id="h3">3. Shelf photo</h2>
+    <div class="btns">
+      <label class="button" for="cam">&#128247; Take photo</label>
+      <label class="button" for="pick">Choose a photo</label>
+    </div>
+    <input type="file" id="cam" class="vh" accept="image/*" capture="environment">
+    <input type="file" id="pick" class="vh" accept="image/*">
+    <p class="muted">Try two photos: a whole shelf, and a close-up of 3 or 4 items with their labels facing you.</p>
+    <canvas id="canvas" width="10" height="10" hidden
+      aria-label="Your photo with what the model found outlined"></canvas>
+  </section>
+
+  <section class="card" aria-labelledby="h4">
+    <h2 id="h4">4. What to look for</h2>
+    <label class="check"><input type="checkbox" id="tOcr" checked> <span><b>Read the label text</b>, with where each
+        line is</span></label>
+    <label class="check"><input type="checkbox" id="tTiles"> <span>&hellip; and read it again in 4 zoomed quarters (four
+        times slower, better for small print)</span></label>
+    <label class="check"><input type="checkbox" id="tCap" checked> <span><b>Describe the photo</b> in
+        sentences</span></label>
+    <label class="check"><input type="checkbox" id="tOd"> <span><b>Find objects</b> and outline them</span></label>
+    <div class="btns"><button type="button" class="primary" id="runBtn" disabled>Read the photo</button></div>
+    <div class="status" id="runStatus" aria-live="polite"></div>
+    <div id="results"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h5" id="draftBox" hidden>
+    <h2 id="h5">5. Draft items for Pantry</h2>
+    <p class="muted">Text the model read, one line each, with probable dates marked. Fix it here, then copy it into
+      Pantry&rsquo;s &ldquo;Type or dictate items&rdquo; box.</p>
+    <textarea id="draft" aria-label="Draft item list"></textarea>
+    <div class="btns"><button type="button" id="copyDraft">Copy list</button></div>
+  </section>
+
+  <section class="card" aria-labelledby="h6">
+    <h2 id="h6">6. Send me the results</h2>
+    <p class="muted">Copies the timings, what the phone supports and what the model found (no photo), so you can paste
+      it into the chat.</p>
+    <div class="btns"><button type="button" id="copyReport">Copy test report</button></div>
+    <div class="status" id="copyStatus" aria-live="polite"></div>
+  </section>
+
+  <script>
+    (function () {
+      'use strict';
+      // #region "*** constants, state and helpers ***"
+      // Description: Model id, the files to load on each device, the test log, and small helpers that only set text.
+      // Params: $(id); el(tag, className, text); ms(start) returns seconds as text; say(id, text, isBad)
+      // Created on: 2026-12-19 (v1.0)
+      // Modified on: 2026-12-19 (v1.0) first version
+      // ***
+      var VERSION = '1.0', MODEL = 'onnx-community/Florence-2-base-ft';
+      var TF_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4/dist/transformers.min.js';   // floats within 4.x on purpose (Authoring Guide version policy)
+      var DTYPES = {
+        gpu16: {embed_tokens: 'fp16', vision_encoder: 'fp16', encoder_model: 'q4', decoder_model_merged: 'q4'},
+        gpu32: {embed_tokens: 'fp32', vision_encoder: 'fp32', encoder_model: 'q4', decoder_model_merged: 'q4'},
+        wasm: {embed_tokens: 'q8', vision_encoder: 'q8', encoder_model: 'q8', decoder_model_merged: 'q8'}
+      };
+      var T = null, model = null, processor = null, photo = null, log = {facts: {}, load: {}, runs: []};
+      var $ = function (id) {return document.getElementById(id)};
+      function el(tag, cls, text) {var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e}
+      function ms(t0) {return ((performance.now() - t0) / 1000).toFixed(1) + ' s'}
+      function say(id, text, bad) {$(id).textContent = text; $(id).classList.toggle('bad', !!bad)}
+      // #endregion
+
+      // #region "*** phone check ***"
+      // Description: Report what the browser reveals: WebGPU, 16-bit support, memory hint, storage and the browser version.
+      // Params: none
+      // Created on: 2026-12-19 (v1.0)
+      // Modified on: 2026-12-19 (v1.0) first version
+      // ***
+      async function checkPhone() {
+        var f = log.facts, a = null;
+        f.browser = navigator.userAgent; f.secure = window.isSecureContext;
+        try {a = navigator.gpu && await navigator.gpu.requestAdapter()} catch (e) { }
+        f.webgpu = !!a; f.f16 = !!(a && a.features.has('shader-f16'));
+        if (a && a.info) f.gpu = [a.info.vendor, a.info.architecture].filter(Boolean).join(' ') || 'hidden';
+        if (a) f.maxBufferMB = Math.round(a.limits.maxBufferSize / 1048576);
+        f.memoryGB = navigator.deviceMemory || 'not reported';
+        try {var est = await navigator.storage.estimate(); f.freeStorageGB = Math.round((est.quota - est.usage) / 1e8) / 10} catch (e) { }
+        var ul = $('facts'); ul.replaceChildren();
+        [['Graphics chip for AI (WebGPU)', f.webgpu ? 'yes' + (f.gpu ? ' (' + f.gpu + ')' : '') : 'no, the processor will be used (slower)'],
+        ['Fast 16-bit mode', f.f16 ? 'yes' : 'no'],
+        ['Largest graphics buffer', f.maxBufferMB ? f.maxBufferMB + ' MB' : 'n/a'],
+        ['Storage this site may use', f.freeStorageGB != null ? 'about ' + f.freeStorageGB + ' GB' : 'unknown'],
+        ['Secure page (needed)', f.secure ? 'yes' : 'no: open it from https']
+        ].forEach(function (r) {var li = el('li'); li.append(el('b', null, r[0] + ': '), document.createTextNode(r[1])); ul.append(li)});
+        if (!f.webgpu) $('forceWasm').checked = true;
+      }
+      // #endregion
+
+      // #region "*** load model ***"
+      // Description: Import Transformers.js on demand and load Florence-2 on the graphics chip (16-bit if it can), or on the processor. Shows download progress and the load time.
+      // Params: none
+      // Created on: 2026-12-19 (v1.0)
+      // Modified on: 2026-12-19 (v1.0) first version
+      // ***
+      async function loadModel() {
+        $('loadBtn').disabled = true; $('prog').hidden = false;
+        var gpu = log.facts.webgpu && !$('forceWasm').checked, kind = gpu ? (log.facts.f16 ? 'gpu16' : 'gpu32') : 'wasm', t0 = performance.now();
+        log.load = {device: gpu ? 'webgpu' : 'wasm', dtype: kind};
+        try {
+          say('loadStatus', 'Loading Transformers.js\u2026');
+          if (!T) {T = await import(TF_URL); T.env.allowLocalModels = false; T.env.useWasmCache = false; log.load.transformers = T.env.version || '4.x'}
+          var opts = {
+            dtype: DTYPES[kind], device: gpu ? 'webgpu' : 'wasm',
+            progress_callback: function (p) {
+              if (p.status === 'progress_total' && isFinite(p.progress)) {$('prog').value = p.progress; say('loadStatus', 'Downloading the model\u2026 ' + Math.round(p.progress) + '%' + (p.loaded ? ' (' + Math.round(p.loaded / 1e6) + ' MB)' : ''))}
+            }
+          };
+          say('loadStatus', 'Downloading the model\u2026');
+          processor = await T.AutoProcessor.from_pretrained(MODEL);
+          model = await T.Florence2ForConditionalGeneration.from_pretrained(MODEL, opts);
+          log.load.seconds = ms(t0); $('prog').value = 100;
+          say('loadStatus', 'Ready in ' + log.load.seconds + ' on the ' + (gpu ? 'graphics chip' : 'processor') + '. If the page had reloaded by itself, the phone ran out of memory: tick the processor option and try again.');
+          $('runBtn').disabled = !photo;
+        } catch (e) {
+          log.load.error = e.message || String(e); console.error(e);
+          say('loadStatus', 'Could not load: ' + log.load.error + (gpu ? ' Try again with the processor option ticked.' : ''), true);
+          $('loadBtn').disabled = false;
+        }
+      }
+      $('loadBtn').addEventListener('click', loadModel);
+      // #endregion
+
+      // #region "*** photo: shrink, draw, tiles ***"
+      // Description: Shrink the photo to 1600 px (the model sees 768 px anyway), draw it on the canvas, and cut 2 x 2 overlapping quarters for the zoomed reading.
+      // Params: setPhoto(file); tiles() returns [{blob, x, y, w, h}]; toBlob(canvas)
+      // Created on: 2026-12-19 (v1.0)
+      // Modified on: 2026-12-19 (v1.0) first version
+      // ***
+      function toBlob(c) {return new Promise(function (res, rej) {c.toBlob(function (b) {b ? res(b) : rej(new Error('Could not read the photo'))}, 'image/jpeg', .9)})}
+      async function setPhoto(file) {
+        if (!file) return;
+        try {
+          var bmp = await createImageBitmap(file), s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+          var c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+          c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+          photo = {canvas: c, blob: await toBlob(c), w: c.width, h: c.height};
+          draw([]); $('canvas').hidden = false; $('runBtn').disabled = !model; $('results').replaceChildren(); $('draftBox').hidden = true;
+          say('runStatus', model ? 'Photo ready. Press Read the photo.' : 'Photo ready. Load the model first (step 2).');
+        } catch (e) {say('runStatus', 'Could not open that photo: ' + e.message, true)}
+      }
+      ['cam', 'pick'].forEach(function (id) {$(id).addEventListener('change', function () {var f = this.files[0]; this.value = ''; setPhoto(f)})});
+      async function tiles() {
+        var out = [], W = photo.w, H = photo.h, tw = Math.round(W * .55), th = Math.round(H * .55);
+        for (var r = 0; r < 2; r++) for (var c = 0; c < 2; c++) {
+          var x = c ? W - tw : 0, y = r ? H - th : 0, cv = document.createElement('canvas'); cv.width = tw; cv.height = th;
+          cv.getContext('2d').drawImage(photo.canvas, x, y, tw, th, 0, 0, tw, th);
+          out.push({blob: await toBlob(cv), x: x, y: y, w: tw, h: th});
+        }
+        return out;
+      }
+      function draw(shapes) {   // shapes: [{ pts: [x1,y1,...], label, color }] in photo pixels
+        var cv = $('canvas'), g = cv.getContext('2d'); cv.width = photo.w; cv.height = photo.h; g.drawImage(photo.canvas, 0, 0);
+        var lw = Math.max(2, photo.w / 400); g.lineWidth = lw; g.font = Math.round(lw * 7) + 'px system-ui, sans-serif';
+        shapes.forEach(function (s) {
+          g.strokeStyle = s.color; g.beginPath(); g.moveTo(s.pts[0], s.pts[1]);
+          for (var i = 2; i < s.pts.length; i += 2) g.lineTo(s.pts[i], s.pts[i + 1]); g.closePath(); g.stroke();
+          var t = s.label.slice(0, 28), tw = g.measureText(t).width + lw * 2;
+          g.fillStyle = s.color; g.fillRect(s.pts[0], s.pts[1] - lw * 8, tw, lw * 8); g.fillStyle = '#fff'; g.fillText(t, s.pts[0] + lw, s.pts[1] - lw * 2);
+        });
+      }
+      // #endregion
+
+      // #region "*** run tasks ***"
+      // Description: Run each chosen Florence-2 task on the photo (and on the quarters if asked), time it, outline what it found, and list the raw output.
+      // Params: task(blob, token) returns {text, parsed, size}; runAll()
+      // Created on: 2026-12-19 (v1.0)
+      // Modified on: 2026-12-19 (v1.0) first version
+      // ***
+      async function task(blob, token) {
+        var image = await T.RawImage.fromBlob(blob), prompts = processor.construct_prompts(token), inputs = await processor(image, prompts);
+        var ids = await model.generate(Object.assign({}, inputs, {max_new_tokens: 256}));
+        var text = processor.batch_decode(ids, {skip_special_tokens: false})[0];
+        return {text: text, parsed: processor.post_process_generation(text, token, image.size)[token]};
+      }
+      function showResult(title, seconds, body) {
+        var d = el('div', 'result'); d.append(el('b', null, title + ' \u00B7 ' + seconds)); d.append(body); $('results').append(d);
+      }
+      function textLines(o) {return (o && o.labels ? o.labels : []).map(function (l) {return String(l).replace(/<\/?s>|<pad>/g, '').trim()}).filter(Boolean)}
+      var DATEISH = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d|\b\d{1,2}[\/.-]\d{1,2}(?:[\/.-]\d{2,4})?\b|\b20\d{2}\b|\b(?:exp|best|use by|bb)\b/i;
+      async function runAll() {
+        if (!model || !photo) return;
+        $('runBtn').disabled = true; $('results').replaceChildren(); var shapes = [], lines = [], run = {photo: photo.w + 'x' + photo.h, tasks: []};
+        try {
+          if ($('tOcr').checked) {
+            say('runStatus', 'Reading the label text\u2026'); var t0 = performance.now(), r = await task(photo.blob, '<OCR_WITH_REGION>'), s = ms(t0);
+            var got = textLines(r.parsed); lines = lines.concat(got);
+            (r.parsed.quad_boxes || []).forEach(function (q, i) {shapes.push({pts: q, label: got[i] || '', color: '#0f9d58'})});
+            run.tasks.push({task: 'read text', seconds: s, found: got});
+            var chips = el('div', 'chips'); got.forEach(function (l) {chips.append(el('span', null, l))}); if (!got.length) chips.append(el('span', null, 'no text found'));
+            showResult('Label text: ' + got.length + ' line(s)', s, chips);
+            if ($('tTiles').checked) {
+              var parts = await tiles(), t1 = performance.now(), extra = [];
+              for (var i = 0; i < parts.length; i++) {
+                say('runStatus', 'Reading zoomed quarter ' + (i + 1) + ' of 4\u2026');
+                var p = parts[i], rt = await task(p.blob, '<OCR_WITH_REGION>'), tl = textLines(rt.parsed); extra = extra.concat(tl);
+                (rt.parsed.quad_boxes || []).forEach(function (q, j) {shapes.push({pts: q.map(function (v, k) {return v + (k % 2 ? p.y : p.x)}), label: tl[j] || '', color: '#1f5fbf'})});
+              }
+              var s2 = ms(t1), fresh = extra.filter(function (l) {return lines.indexOf(l) < 0}); lines = lines.concat(fresh);
+              run.tasks.push({task: 'read text in quarters', seconds: s2, found: extra});
+              var c2 = el('div', 'chips'); fresh.forEach(function (l) {c2.append(el('span', null, l))}); if (!fresh.length) c2.append(el('span', null, 'nothing new'));
+              showResult('Zoomed quarters: ' + fresh.length + ' new line(s) (blue boxes)', s2, c2);
+            }
+          }
+          if ($('tCap').checked) {
+            say('runStatus', 'Describing the photo\u2026'); var t2 = performance.now(), rc = await task(photo.blob, '<MORE_DETAILED_CAPTION>'), s3 = ms(t2);
+            var cap = String(rc.parsed || rc.text).replace(/<\/?s>|<pad>/g, '').trim();
+            run.tasks.push({task: 'describe', seconds: s3, found: cap}); showResult('Description', s3, el('p', null, cap));
+          }
+          if ($('tOd').checked) {
+            say('runStatus', 'Finding objects\u2026'); var t3 = performance.now(), ro = await task(photo.blob, '<OD>'), s4 = ms(t3), labels = textLines(ro.parsed);
+            (ro.parsed.bboxes || []).forEach(function (b, i) {shapes.push({pts: [b[0], b[1], b[2], b[1], b[2], b[3], b[0], b[3]], label: labels[i] || '', color: '#c2560c'})});
+            run.tasks.push({task: 'find objects', seconds: s4, found: labels});
+            var c3 = el('div', 'chips'); labels.forEach(function (l) {c3.append(el('span', null, l))}); if (!labels.length) c3.append(el('span', null, 'nothing found'));
+            showResult('Objects: ' + labels.length + ' (orange boxes)', s4, c3);
+          }
+          draw(shapes); log.runs.push(run);
+          var uniq = lines.filter(function (l, i) {return lines.indexOf(l) === i && /[a-z]{3}/i.test(l)});
+          $('draft').value = uniq.map(function (l) {return DATEISH.test(l) ? l + '   <- date?' : l}).join('\n');
+          $('draftBox').hidden = !uniq.length;
+          say('runStatus', 'Done. Green boxes: text read on the whole photo.');
+        } catch (e) {run.error = e.message || String(e); log.runs.push(run); console.error(e); say('runStatus', 'Failed: ' + run.error, true)}
+        finally {$('runBtn').disabled = false}
+      }
+      $('runBtn').addEventListener('click', runAll);
+      // #endregion
+
+      // #region "*** copy draft and report ***"
+      // Description: Copy the draft list, and a plain-text test report (phone facts, load, timings, findings and the hosts the page used; never the photo).
+      // Params: copy(text, statusId)
+      // Created on: 2026-12-19 (v1.0)
+      // Modified on: 2026-12-19 (v1.0) first version
+      // ***
+      function copy(text, id) {
+        var done = function () {say(id, 'Copied.')}, fail = function () {say(id, 'Copy failed: select the text and copy it by hand.', true)};
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fail); else fail();
+      }
+      $('copyDraft').addEventListener('click', function () {copy($('draft').value.replace(/\s+<- date\?/g, ''), 'runStatus')});
+      $('copyReport').addEventListener('click', function () {
+        var hosts = Array.from(new Set(performance.getEntriesByType('resource').map(function (r) {try {return new URL(r.name).host} catch (e) {return ''} }).filter(Boolean)));
+        copy('Pantry vision test v' + VERSION + '\n' + JSON.stringify({phone: log.facts, load: log.load, runs: log.runs, hosts: hosts}, null, 1), 'copyStatus');
+      });
+      // #endregion
+
+      checkPhone();
+    })();
+  </script>
+</body>
+
+</html>
