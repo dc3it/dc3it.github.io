@@ -2,11 +2,11 @@
 <html lang="en">
 
 <head>
-  <!-- Pantry Vision Test | v1.0 | Checks whether Florence-2 can read a pantry shelf photo in this phone's browser. Diagnostic page for Pantry Tracker; holds no saved data -->
+  <!-- Pantry Vision Test | v1.1 | Checks whether Florence-2 can read a pantry shelf photo in this phone's browser. Diagnostic page for Pantry Tracker; holds no saved data -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'sha256-R0Hcb8rgMtxuqzG/fH+eT8XAErQTJILIS1nXcKvA4p8=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; style-src 'sha256-+FDSfC9K8QJAHPC8pouXuersGzMvj1tPat+pWe+e5fU='; img-src blob: data:; base-uri 'none'; form-action 'none'">
+    content="default-src 'none'; script-src 'sha256-5/+CL3QL4DNx1dSsbZenKrilfuYmdDwRDiV5xLe91rY=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; style-src 'sha256-+FDSfC9K8QJAHPC8pouXuersGzMvj1tPat+pWe+e5fU='; img-src blob: data:; base-uri 'none'; form-action 'none'">
   <meta name="color-scheme" content="light dark">
   <title>Pantry Vision Test</title>
   <style>
@@ -223,13 +223,14 @@
 <body>
   <h1>Pantry vision test</h1>
   <p class="muted">Can this phone read a shelf photo with a small AI model running in the browser? Nothing is uploaded:
-    the model downloads to this phone once, and the photo never leaves it. <span id="ver">v1.0</span></p>
+    the model downloads to this phone once, and the photo never leaves it. <span id="ver">v1.1</span></p>
 
   <section class="card" aria-labelledby="h1">
     <h2 id="h1">1. This phone</h2>
     <ul class="facts" id="facts">
-      <li>Checking&hellip;</li>
+      <li>Checking&hellip; If this never changes, the page's script did not run: reload the page, and tell Claude.</li>
     </ul>
+    <p class="bad" id="errBox" hidden></p>
   </section>
 
   <section class="card" aria-labelledby="h2">
@@ -295,18 +296,30 @@
       // Created on: 2026-12-19 (v1.0)
       // Modified on: 2026-12-19 (v1.0) first version
       // ***
-      var VERSION = '1.0', MODEL = 'onnx-community/Florence-2-base-ft';
+      var VERSION = '1.1', MODEL = 'onnx-community/Florence-2-base-ft';
       var TF_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4/dist/transformers.min.js';   // floats within 4.x on purpose (Authoring Guide version policy)
       var DTYPES = {
-        gpu16: {embed_tokens: 'fp16', vision_encoder: 'fp16', encoder_model: 'q4', decoder_model_merged: 'q4'},
-        gpu32: {embed_tokens: 'fp32', vision_encoder: 'fp32', encoder_model: 'q4', decoder_model_merged: 'q4'},
-        wasm: {embed_tokens: 'q8', vision_encoder: 'q8', encoder_model: 'q8', decoder_model_merged: 'q8'}
+        gpu16: { embed_tokens: 'fp16', vision_encoder: 'fp16', encoder_model: 'q4', decoder_model_merged: 'q4' },
+        gpu32: { embed_tokens: 'fp32', vision_encoder: 'fp32', encoder_model: 'q4', decoder_model_merged: 'q4' },
+        wasm: { embed_tokens: 'q8', vision_encoder: 'q8', encoder_model: 'q8', decoder_model_merged: 'q8' }
       };
-      var T = null, model = null, processor = null, photo = null, log = {facts: {}, load: {}, runs: []};
-      var $ = function (id) {return document.getElementById(id)};
-      function el(tag, cls, text) {var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e}
-      function ms(t0) {return ((performance.now() - t0) / 1000).toFixed(1) + ' s'}
-      function say(id, text, bad) {$(id).textContent = text; $(id).classList.toggle('bad', !!bad)}
+      var T = null, model = null, processor = null, photo = null, log = { facts: {}, load: {}, runs: [] };
+      var $ = function (id) { return document.getElementById(id) };
+      function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+      function ms(t0) { return ((performance.now() - t0) / 1000).toFixed(1) + ' s' }
+      function say(id, text, bad) { $(id).textContent = text; $(id).classList.toggle('bad', !!bad) }
+      // #endregion
+
+      // #region "*** error capture and time limits ***"
+      // Description: Show any script error on the page (a phone has no console), and give up on browser calls that never answer.
+      // Params: showError(text); limit(promise, ms, fallback) resolves to fallback after ms
+      // Created on: 2026-12-19 (v1.1)
+      // Modified on: 2026-12-19 (v1.1) added after the check stuck on Checking on an iPhone
+      // ***
+      function showError(t) { var b = $('errBox'); b.hidden = false; b.textContent = (b.textContent ? b.textContent + ' | ' : 'Error: ') + t; (log.errors = log.errors || []).push(t) }
+      window.addEventListener('error', function (e) { showError(e.message || 'script error') });
+      window.addEventListener('unhandledrejection', function (e) { showError((e.reason && e.reason.message) || String(e.reason)) });
+      function limit(p, ms, fallback) { return Promise.race([Promise.resolve(p).catch(function () { return fallback }), new Promise(function (r) { setTimeout(function () { r(fallback) }, ms) })]) }
       // #endregion
 
       // #region "*** phone check ***"
@@ -317,20 +330,21 @@
       // ***
       async function checkPhone() {
         var f = log.facts, a = null;
-        f.browser = navigator.userAgent; f.secure = window.isSecureContext;
-        try {a = navigator.gpu && await navigator.gpu.requestAdapter()} catch (e) { }
+        f.browser = navigator.userAgent; f.secure = window.isSecureContext; f.hasGpuApi = !!navigator.gpu;
+        if (navigator.gpu) { a = await limit(navigator.gpu.requestAdapter(), 5000, 'timeout'); if (a === 'timeout') { f.adapter = 'no answer after 5 s'; a = null } }
         f.webgpu = !!a; f.f16 = !!(a && a.features.has('shader-f16'));
-        if (a && a.info) f.gpu = [a.info.vendor, a.info.architecture].filter(Boolean).join(' ') || 'hidden';
-        if (a) f.maxBufferMB = Math.round(a.limits.maxBufferSize / 1048576);
+        try { if (a && a.info) f.gpu = [a.info.vendor, a.info.architecture].filter(Boolean).join(' ') || 'hidden' } catch (e) { }
+        try { if (a) f.maxBufferMB = Math.round(a.limits.maxBufferSize / 1048576) } catch (e) { }
         f.memoryGB = navigator.deviceMemory || 'not reported';
-        try {var est = await navigator.storage.estimate(); f.freeStorageGB = Math.round((est.quota - est.usage) / 1e8) / 10} catch (e) { }
+        var est = navigator.storage && navigator.storage.estimate ? await limit(navigator.storage.estimate(), 3000, null) : null;
+        if (est && isFinite(est.quota)) f.freeStorageGB = Math.round((est.quota - (est.usage || 0)) / 1e8) / 10;
         var ul = $('facts'); ul.replaceChildren();
-        [['Graphics chip for AI (WebGPU)', f.webgpu ? 'yes' + (f.gpu ? ' (' + f.gpu + ')' : '') : 'no, the processor will be used (slower)'],
+        [['Graphics chip for AI (WebGPU)', f.webgpu ? 'yes' + (f.gpu ? ' (' + f.gpu + ')' : '') : (f.adapter ? 'did not answer (' + f.adapter + ')' : f.hasGpuApi ? 'offered, but no chip available' : 'not offered by this browser') + ', so the processor will be used (slower)'],
         ['Fast 16-bit mode', f.f16 ? 'yes' : 'no'],
         ['Largest graphics buffer', f.maxBufferMB ? f.maxBufferMB + ' MB' : 'n/a'],
         ['Storage this site may use', f.freeStorageGB != null ? 'about ' + f.freeStorageGB + ' GB' : 'unknown'],
         ['Secure page (needed)', f.secure ? 'yes' : 'no: open it from https']
-        ].forEach(function (r) {var li = el('li'); li.append(el('b', null, r[0] + ': '), document.createTextNode(r[1])); ul.append(li)});
+        ].forEach(function (r) { var li = el('li'); li.append(el('b', null, r[0] + ': '), document.createTextNode(r[1])); ul.append(li) });
         if (!f.webgpu) $('forceWasm').checked = true;
       }
       // #endregion
@@ -344,14 +358,14 @@
       async function loadModel() {
         $('loadBtn').disabled = true; $('prog').hidden = false;
         var gpu = log.facts.webgpu && !$('forceWasm').checked, kind = gpu ? (log.facts.f16 ? 'gpu16' : 'gpu32') : 'wasm', t0 = performance.now();
-        log.load = {device: gpu ? 'webgpu' : 'wasm', dtype: kind};
+        log.load = { device: gpu ? 'webgpu' : 'wasm', dtype: kind };
         try {
           say('loadStatus', 'Loading Transformers.js\u2026');
-          if (!T) {T = await import(TF_URL); T.env.allowLocalModels = false; T.env.useWasmCache = false; log.load.transformers = T.env.version || '4.x'}
+          if (!T) { T = await import(TF_URL); T.env.allowLocalModels = false; T.env.useWasmCache = false; log.load.transformers = T.env.version || '4.x' }
           var opts = {
             dtype: DTYPES[kind], device: gpu ? 'webgpu' : 'wasm',
             progress_callback: function (p) {
-              if (p.status === 'progress_total' && isFinite(p.progress)) {$('prog').value = p.progress; say('loadStatus', 'Downloading the model\u2026 ' + Math.round(p.progress) + '%' + (p.loaded ? ' (' + Math.round(p.loaded / 1e6) + ' MB)' : ''))}
+              if (p.status === 'progress_total' && isFinite(p.progress)) { $('prog').value = p.progress; say('loadStatus', 'Downloading the model\u2026 ' + Math.round(p.progress) + '%' + (p.loaded ? ' (' + Math.round(p.loaded / 1e6) + ' MB)' : '')) }
             }
           };
           say('loadStatus', 'Downloading the model\u2026');
@@ -375,25 +389,25 @@
       // Created on: 2026-12-19 (v1.0)
       // Modified on: 2026-12-19 (v1.0) first version
       // ***
-      function toBlob(c) {return new Promise(function (res, rej) {c.toBlob(function (b) {b ? res(b) : rej(new Error('Could not read the photo'))}, 'image/jpeg', .9)})}
+      function toBlob(c) { return new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error('Could not read the photo')) }, 'image/jpeg', .9) }) }
       async function setPhoto(file) {
         if (!file) return;
         try {
           var bmp = await createImageBitmap(file), s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
           var c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
           c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
-          photo = {canvas: c, blob: await toBlob(c), w: c.width, h: c.height};
+          photo = { canvas: c, blob: await toBlob(c), w: c.width, h: c.height };
           draw([]); $('canvas').hidden = false; $('runBtn').disabled = !model; $('results').replaceChildren(); $('draftBox').hidden = true;
           say('runStatus', model ? 'Photo ready. Press Read the photo.' : 'Photo ready. Load the model first (step 2).');
-        } catch (e) {say('runStatus', 'Could not open that photo: ' + e.message, true)}
+        } catch (e) { say('runStatus', 'Could not open that photo: ' + e.message, true) }
       }
-      ['cam', 'pick'].forEach(function (id) {$(id).addEventListener('change', function () {var f = this.files[0]; this.value = ''; setPhoto(f)})});
+      ['cam', 'pick'].forEach(function (id) { $(id).addEventListener('change', function () { var f = this.files[0]; this.value = ''; setPhoto(f) }) });
       async function tiles() {
         var out = [], W = photo.w, H = photo.h, tw = Math.round(W * .55), th = Math.round(H * .55);
         for (var r = 0; r < 2; r++) for (var c = 0; c < 2; c++) {
           var x = c ? W - tw : 0, y = r ? H - th : 0, cv = document.createElement('canvas'); cv.width = tw; cv.height = th;
           cv.getContext('2d').drawImage(photo.canvas, x, y, tw, th, 0, 0, tw, th);
-          out.push({blob: await toBlob(cv), x: x, y: y, w: tw, h: th});
+          out.push({ blob: await toBlob(cv), x: x, y: y, w: tw, h: th });
         }
         return out;
       }
@@ -417,58 +431,58 @@
       // ***
       async function task(blob, token) {
         var image = await T.RawImage.fromBlob(blob), prompts = processor.construct_prompts(token), inputs = await processor(image, prompts);
-        var ids = await model.generate(Object.assign({}, inputs, {max_new_tokens: 256}));
-        var text = processor.batch_decode(ids, {skip_special_tokens: false})[0];
-        return {text: text, parsed: processor.post_process_generation(text, token, image.size)[token]};
+        var ids = await model.generate(Object.assign({}, inputs, { max_new_tokens: 256 }));
+        var text = processor.batch_decode(ids, { skip_special_tokens: false })[0];
+        return { text: text, parsed: processor.post_process_generation(text, token, image.size)[token] };
       }
       function showResult(title, seconds, body) {
         var d = el('div', 'result'); d.append(el('b', null, title + ' \u00B7 ' + seconds)); d.append(body); $('results').append(d);
       }
-      function textLines(o) {return (o && o.labels ? o.labels : []).map(function (l) {return String(l).replace(/<\/?s>|<pad>/g, '').trim()}).filter(Boolean)}
+      function textLines(o) { return (o && o.labels ? o.labels : []).map(function (l) { return String(l).replace(/<\/?s>|<pad>/g, '').trim() }).filter(Boolean) }
       var DATEISH = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d|\b\d{1,2}[\/.-]\d{1,2}(?:[\/.-]\d{2,4})?\b|\b20\d{2}\b|\b(?:exp|best|use by|bb)\b/i;
       async function runAll() {
         if (!model || !photo) return;
-        $('runBtn').disabled = true; $('results').replaceChildren(); var shapes = [], lines = [], run = {photo: photo.w + 'x' + photo.h, tasks: []};
+        $('runBtn').disabled = true; $('results').replaceChildren(); var shapes = [], lines = [], run = { photo: photo.w + 'x' + photo.h, tasks: [] };
         try {
           if ($('tOcr').checked) {
             say('runStatus', 'Reading the label text\u2026'); var t0 = performance.now(), r = await task(photo.blob, '<OCR_WITH_REGION>'), s = ms(t0);
             var got = textLines(r.parsed); lines = lines.concat(got);
-            (r.parsed.quad_boxes || []).forEach(function (q, i) {shapes.push({pts: q, label: got[i] || '', color: '#0f9d58'})});
-            run.tasks.push({task: 'read text', seconds: s, found: got});
-            var chips = el('div', 'chips'); got.forEach(function (l) {chips.append(el('span', null, l))}); if (!got.length) chips.append(el('span', null, 'no text found'));
+            (r.parsed.quad_boxes || []).forEach(function (q, i) { shapes.push({ pts: q, label: got[i] || '', color: '#0f9d58' }) });
+            run.tasks.push({ task: 'read text', seconds: s, found: got });
+            var chips = el('div', 'chips'); got.forEach(function (l) { chips.append(el('span', null, l)) }); if (!got.length) chips.append(el('span', null, 'no text found'));
             showResult('Label text: ' + got.length + ' line(s)', s, chips);
             if ($('tTiles').checked) {
               var parts = await tiles(), t1 = performance.now(), extra = [];
               for (var i = 0; i < parts.length; i++) {
                 say('runStatus', 'Reading zoomed quarter ' + (i + 1) + ' of 4\u2026');
                 var p = parts[i], rt = await task(p.blob, '<OCR_WITH_REGION>'), tl = textLines(rt.parsed); extra = extra.concat(tl);
-                (rt.parsed.quad_boxes || []).forEach(function (q, j) {shapes.push({pts: q.map(function (v, k) {return v + (k % 2 ? p.y : p.x)}), label: tl[j] || '', color: '#1f5fbf'})});
+                (rt.parsed.quad_boxes || []).forEach(function (q, j) { shapes.push({ pts: q.map(function (v, k) { return v + (k % 2 ? p.y : p.x) }), label: tl[j] || '', color: '#1f5fbf' }) });
               }
-              var s2 = ms(t1), fresh = extra.filter(function (l) {return lines.indexOf(l) < 0}); lines = lines.concat(fresh);
-              run.tasks.push({task: 'read text in quarters', seconds: s2, found: extra});
-              var c2 = el('div', 'chips'); fresh.forEach(function (l) {c2.append(el('span', null, l))}); if (!fresh.length) c2.append(el('span', null, 'nothing new'));
+              var s2 = ms(t1), fresh = extra.filter(function (l) { return lines.indexOf(l) < 0 }); lines = lines.concat(fresh);
+              run.tasks.push({ task: 'read text in quarters', seconds: s2, found: extra });
+              var c2 = el('div', 'chips'); fresh.forEach(function (l) { c2.append(el('span', null, l)) }); if (!fresh.length) c2.append(el('span', null, 'nothing new'));
               showResult('Zoomed quarters: ' + fresh.length + ' new line(s) (blue boxes)', s2, c2);
             }
           }
           if ($('tCap').checked) {
             say('runStatus', 'Describing the photo\u2026'); var t2 = performance.now(), rc = await task(photo.blob, '<MORE_DETAILED_CAPTION>'), s3 = ms(t2);
             var cap = String(rc.parsed || rc.text).replace(/<\/?s>|<pad>/g, '').trim();
-            run.tasks.push({task: 'describe', seconds: s3, found: cap}); showResult('Description', s3, el('p', null, cap));
+            run.tasks.push({ task: 'describe', seconds: s3, found: cap }); showResult('Description', s3, el('p', null, cap));
           }
           if ($('tOd').checked) {
             say('runStatus', 'Finding objects\u2026'); var t3 = performance.now(), ro = await task(photo.blob, '<OD>'), s4 = ms(t3), labels = textLines(ro.parsed);
-            (ro.parsed.bboxes || []).forEach(function (b, i) {shapes.push({pts: [b[0], b[1], b[2], b[1], b[2], b[3], b[0], b[3]], label: labels[i] || '', color: '#c2560c'})});
-            run.tasks.push({task: 'find objects', seconds: s4, found: labels});
-            var c3 = el('div', 'chips'); labels.forEach(function (l) {c3.append(el('span', null, l))}); if (!labels.length) c3.append(el('span', null, 'nothing found'));
+            (ro.parsed.bboxes || []).forEach(function (b, i) { shapes.push({ pts: [b[0], b[1], b[2], b[1], b[2], b[3], b[0], b[3]], label: labels[i] || '', color: '#c2560c' }) });
+            run.tasks.push({ task: 'find objects', seconds: s4, found: labels });
+            var c3 = el('div', 'chips'); labels.forEach(function (l) { c3.append(el('span', null, l)) }); if (!labels.length) c3.append(el('span', null, 'nothing found'));
             showResult('Objects: ' + labels.length + ' (orange boxes)', s4, c3);
           }
           draw(shapes); log.runs.push(run);
-          var uniq = lines.filter(function (l, i) {return lines.indexOf(l) === i && /[a-z]{3}/i.test(l)});
-          $('draft').value = uniq.map(function (l) {return DATEISH.test(l) ? l + '   <- date?' : l}).join('\n');
+          var uniq = lines.filter(function (l, i) { return lines.indexOf(l) === i && /[a-z]{3}/i.test(l) });
+          $('draft').value = uniq.map(function (l) { return DATEISH.test(l) ? l + '   <- date?' : l }).join('\n');
           $('draftBox').hidden = !uniq.length;
           say('runStatus', 'Done. Green boxes: text read on the whole photo.');
-        } catch (e) {run.error = e.message || String(e); log.runs.push(run); console.error(e); say('runStatus', 'Failed: ' + run.error, true)}
-        finally {$('runBtn').disabled = false}
+        } catch (e) { run.error = e.message || String(e); log.runs.push(run); console.error(e); say('runStatus', 'Failed: ' + run.error, true) }
+        finally { $('runBtn').disabled = false }
       }
       $('runBtn').addEventListener('click', runAll);
       // #endregion
@@ -480,17 +494,17 @@
       // Modified on: 2026-12-19 (v1.0) first version
       // ***
       function copy(text, id) {
-        var done = function () {say(id, 'Copied.')}, fail = function () {say(id, 'Copy failed: select the text and copy it by hand.', true)};
+        var done = function () { say(id, 'Copied.') }, fail = function () { say(id, 'Copy failed: select the text and copy it by hand.', true) };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fail); else fail();
       }
-      $('copyDraft').addEventListener('click', function () {copy($('draft').value.replace(/\s+<- date\?/g, ''), 'runStatus')});
+      $('copyDraft').addEventListener('click', function () { copy($('draft').value.replace(/\s+<- date\?/g, ''), 'runStatus') });
       $('copyReport').addEventListener('click', function () {
-        var hosts = Array.from(new Set(performance.getEntriesByType('resource').map(function (r) {try {return new URL(r.name).host} catch (e) {return ''} }).filter(Boolean)));
-        copy('Pantry vision test v' + VERSION + '\n' + JSON.stringify({phone: log.facts, load: log.load, runs: log.runs, hosts: hosts}, null, 1), 'copyStatus');
+        var hosts = Array.from(new Set(performance.getEntriesByType('resource').map(function (r) { try { return new URL(r.name).host } catch (e) { return '' } }).filter(Boolean)));
+        copy('Pantry vision test v' + VERSION + '\n' + JSON.stringify({ phone: log.facts, load: log.load, runs: log.runs, hosts: hosts }, null, 1), 'copyStatus');
       });
       // #endregion
 
-      checkPhone();
+      checkPhone().catch(function (e) { $('facts').replaceChildren(el('li', null, 'Phone check failed.')); showError(e.message || String(e)) });
     })();
   </script>
 </body>
